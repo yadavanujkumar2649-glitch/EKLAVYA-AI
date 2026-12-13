@@ -10,59 +10,70 @@
 
 <body>
 
-    <div class="app">
+<div class="app">
 
-        <header class="header">
-            <div class="brand">
-                <div class="logo">E</div>
-                <div>
-                    <h2>EKLAVYA</h2>
-                    <span>PERSONAL AI SYSTEM</span>
-                </div>
+    <header class="header">
+        <div class="brand">
+            <div class="logo">E</div>
+            <div>
+                <h2>EKLAVYA</h2>
+                <span>PERSONAL AI SYSTEM</span>
             </div>
+        </div>
 
-            <div class="online">
-                <span class="dot"></span>
-                ONLINE
+        <div class="online">
+            <span class="dot"></span>
+            ONLINE
+        </div>
+    </header>
+
+    <main class="main">
+
+        <div class="orb">
+            <span>E</span>
+        </div>
+
+        <h1>I'm EKLAVYA</h1>
+
+        <p class="subtitle">
+            Your Intelligence. Your Assistant. Your World.
+        </p>
+
+        <div class="welcome">
+            <h3>Welcome to EKLAVYA AI</h3>
+            <p>Your personal AI assistant is ready to begin its journey.</p>
+        </div>
+
+        <div class="chat-area" id="chatArea">
+            <div class="message bot">
+                Hello! I am EKLAVYA. How can I help you?
             </div>
-        </header>
+        </div>
 
-        <main class="main">
+        <div class="input-area">
 
-            <div class="orb">
-                <span>E</span>
-            </div>
+            <button id="micBtn" type="button"
+                aria-label="Voice input">🎙️</button>
 
-            <h1>I'm EKLAVYA</h1>
+            <input
+                type="text"
+                id="message"
+                placeholder="Ask EKLAVYA anything..."
+                autocomplete="off"
+            >
 
-            <p class="subtitle">
-                Your Intelligence. Your Assistant. Your World.
-            </p>
+            <button id="sendBtn" type="button"
+                aria-label="Send message">➤</button>
 
-            <div class="welcome">
-                <h3>Welcome to EKLAVYA AI</h3>
-                <p>Your personal AI assistant is ready to begin its journey.</p>
-            </div>
+        </div>
 
-            <div class="chat-area" id="chatArea">
-                <div class="message bot">
-                    Hello! I am EKLAVYA. How can I help you?
-                </div>
-            </div>
+        <p class="footer">EKLAVYA AI · VERSION 1.0</p>
 
-            <div class="input-area">
-                <input type="text" id="message"
-                placeholder="Ask EKLAVYA anything...">
+    </main>
 
-                <button id="sendBtn">➤</button>
-            </div>
+</div>
 
-            <p class="footer">EKLAVYA AI · VERSION 1.0</p>
-
-        </main>
-    </div>
-
-    <script src="./script.js?v=1"></script>
+<script src="./script.js?v=2"></script>
 
 </body>
 </html>
