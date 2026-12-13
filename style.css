@@ -1,0 +1,213 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #070b16;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+}
+
+.app {
+    width: 100%;
+    min-height: 100vh;
+    background:
+        radial-gradient(
+            circle at 50% 35%,
+            #122b4d 0%,
+            #091426 45%,
+            #070b16 100%
+        );
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px;
+    border-bottom: 1px solid #1d3654;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.logo {
+    width: 42px;
+    height: 42px;
+    border: 2px solid #36cfff;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    color: #36cfff;
+    font-size: 24px;
+    font-weight: bold;
+    box-shadow: 0 0 15px #087cff55;
+}
+
+.brand h2 {
+    color: #55d8ff;
+    letter-spacing: 3px;
+    font-size: 19px;
+}
+
+.brand span {
+    font-size: 9px;
+    color: #8da9c4;
+    letter-spacing: 1px;
+}
+
+.online {
+    font-size: 10px;
+    color: #4be5ad;
+    letter-spacing: 1px;
+}
+
+.dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: #4be5ad;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.main {
+    max-width: 650px;
+    margin: auto;
+    padding: 65px 20px 30px;
+    text-align: center;
+}
+
+.orb {
+    width: 130px;
+    height: 130px;
+    margin: auto;
+    border: 3px solid #35caff;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    box-shadow:
+        0 0 25px #087cff,
+        inset 0 0 25px #087cff;
+    background: #102644;
+}
+
+.orb span {
+    color: #7ae7ff;
+    font-size: 60px;
+    font-weight: bold;
+    text-shadow: 0 0 20px #36cfff;
+}
+
+.main h1 {
+    margin-top: 28px;
+    font-size: 34px;
+    color: #70dcff;
+}
+
+.subtitle {
+    color: #9bb4ce;
+    font-size: 13px;
+    margin-top: 12px;
+}
+
+.welcome {
+    margin: 35px 0 20px;
+    padding: 22px;
+    background: #101f34;
+    border: 1px solid #24476a;
+    border-radius: 16px;
+    text-align: left;
+}
+
+.welcome h3 {
+    color: #6bdcff;
+    margin-bottom: 10px;
+}
+
+.welcome p {
+    color: #a8bdd2;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.chat-area {
+    min-height: 80px;
+    padding: 15px;
+    background: #0d192a;
+    border: 1px solid #1e3b5b;
+    border-radius: 15px;
+    text-align: left;
+}
+
+.message {
+    display: inline-block;
+    padding: 13px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.bot {
+    background: #17304c;
+    color: #d7f3ff;
+}
+
+.input-area {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+input {
+    flex: 1;
+    min-width: 0;
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px solid #287db4;
+    background: #101f34;
+    color: white;
+    font-size: 14px;
+    outline: none;
+}
+
+input::placeholder {
+    color: #7995b1;
+}
+
+button {
+    width: 52px;
+    border: none;
+    border-radius: 12px;
+    background: #087cff;
+    color: white;
+    font-size: 23px;
+}
+
+.footer {
+    margin-top: 30px;
+    color: #68839e;
+    font-size: 10px;
+    letter-spacing: 2px;
+}
+
+@media (max-width: 400px) {
+    .main {
+        padding-top: 45px;
+    }
+
+    .main h1 {
+        font-size: 28px;
+    }
+
+    .header {
+        padding: 15px;
+    }
+}
