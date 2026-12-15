@@ -1,7 +1,8 @@
 
 "use strict";
 
-window.onload = function () {
+window.addEventListener("load", () => {
+
     const input = document.getElementById("message");
     const sendBtn = document.getElementById("sendBtn");
     const micBtn = document.getElementById("micBtn");
@@ -14,29 +15,72 @@ window.onload = function () {
         return;
     }
 
+    let recognition = null;
+    let listening = false;
+
+    // Mic Button Design
+
+    /**
+     * @param {boolean} isListening
+     */
+    function updateMicButton(isListening) {
+        micBtn.classList.toggle("listening", isListening);
+
+        micBtn.setAttribute(
+            "aria-label",
+            isListening ? "Stop listening" : "Start voice input"
+        );
+    }
+
+    // Add Chat Message
+
+    /**
+     * @param {string} type
+     * @param {string} text
+     * @returns {HTMLDivElement}
+     */
     function addMessage(type, text) {
         const div = document.createElement("div");
+
         div.className = "message " + type;
         div.textContent = text;
+
         chat.appendChild(div);
         chat.scrollTop = chat.scrollHeight;
+
         return div;
     }
 
+    // Voice Output
+
+    /**
+     * @param {string} text
+     */
     function speak(text) {
-        if (!("speechSynthesis" in window)) return;
+        if (!("speechSynthesis" in window)) {
+            console.warn("Speech output not supported.");
+            return;
+        }
 
         window.speechSynthesis.cancel();
 
         const speech = new SpeechSynthesisUtterance(text);
+
         speech.lang = "hi-IN";
         speech.rate = 1;
+        speech.pitch = 1;
 
         window.speechSynthesis.speak(speech);
     }
 
-    async function sendMessage() {
-        const message = input.value.trim();
+    // AI Chat
+
+    /**
+     * @param {string} [messageText]
+     */
+    async function sendMessage(messageText) {
+
+        const message = (messageText || input.value).trim();
 
         if (!message || sendBtn.disabled) return;
 
@@ -46,85 +90,174 @@ window.onload = function () {
         sendBtn.disabled = true;
         micBtn.disabled = true;
 
-        const replyBox = addMessage("bot", "EKLAVYA is thinking...");
+        const replyBox = addMessage(
+            "bot",
+            "EKLAVYA is thinking..."
+        );
 
         try {
+
             const response = await fetch(API, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({ message: message })
+                body: JSON.stringify({
+                    message: message
+                })
             });
 
             const data = await response.json();
 
             if (!response.ok || data.status !== "success") {
-                throw new Error(data.error || "AI request failed");
+                throw new Error(
+                    data.error || "AI request failed"
+                );
             }
 
             replyBox.textContent = data.reply;
             speak(data.reply);
 
         } catch (error) {
-            console.error("EKLAVYA Error:", error);
+
+            console.error("Chat Error:", error);
+
             replyBox.textContent =
                 "Sorry! EKLAVYA could not connect. Please try again.";
+
         } finally {
+
             sendBtn.disabled = false;
             micBtn.disabled = false;
         }
     }
+
+    // Voice Input
 
     const SpeechRecognition =
         window.SpeechRecognition ||
         window.webkitSpeechRecognition;
 
     if (SpeechRecognition) {
-        const recognition = new SpeechRecognition();
+
+        recognition = new SpeechRecognition();
+
         recognition.lang = "hi-IN";
         recognition.continuous = false;
-        recognition.interimResults = false;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
 
-        let listening = false;
+        micBtn.addEventListener("click", () => {
 
-        micBtn.onclick = function () {
             if (listening || sendBtn.disabled) return;
 
             try {
                 recognition.start();
-                listening = true;
-                micBtn.textContent = "🔴";
             } catch (error) {
-                console.error("Mic Error:", error);
+                console.error("Mic Start Error:", error);
+            }
+        });
+
+        recognition.onstart = () => {
+
+            listening = true;
+            updateMicButton(true);
+
+            input.placeholder = "Listening... Speak now";
+        };
+
+        /**
+         * @param {any} event
+         */
+        recognition.onresult = (event) => {
+
+            let finalTranscript = "";
+            let interimTranscript = "";
+
+            for (
+                let i = event.resultIndex;
+                i < event.results.length;
+                i++
+            ) {
+
+                const transcript =
+                    event.results[i][0].transcript;
+
+                if (event.results[i].isFinal) {
+                    finalTranscript += transcript;
+                } else {
+                    interimTranscript += transcript;
+                }
+            }
+
+            input.value = (
+                finalTranscript || interimTranscript
+            ).trim();
+
+            if (finalTranscript.trim()) {
+                recognition.stop();
+                sendMessage(finalTranscript.trim());
             }
         };
 
-        recognition.onresult = function (event) {
-            input.value = event.results[0][0].transcript;
-            sendMessage();
-        };
+        /**
+         * @param {any} event
+         */
+        recognition.onerror = (event) => {
 
-        recognition.onerror = function (event) {
             console.error("Voice Error:", event.error);
-            alert("Microphone error: " + event.error);
+
+            const errors = {
+                "not-allowed": "Microphone permission denied.",
+                "no-speech": "No speech detected. Try again.",
+                "audio-capture": "Microphone not available.",
+                "network": "Speech recognition network error.",
+                "language-not-supported":
+                    "Hindi recognition is not supported."
+            };
+
+            alert(
+                errors[event.error] ||
+                "Voice Error: " + event.error
+            );
         };
 
-        recognition.onend = function () {
+        recognition.onend = () => {
+
             listening = false;
-            micBtn.textContent = "🎙️";
+            updateMicButton(false);
+
+            input.placeholder = "Type your message...";
         };
+
     } else {
-        micBtn.onclick = function () {
-            alert("Voice recognition is not supported in this browser.");
-        };
+
+        micBtn.addEventListener("click", () => {
+            alert(
+                "Speech recognition is not supported in this browser."
+            );
+        });
     }
 
-    sendBtn.onclick = sendMessage;
+    // Send Button
 
-    input.addEventListener("keydown", function (event) {
+    function handleSendClick() {
+        sendMessage();
+    }
+
+    sendBtn.addEventListener("click", handleSendClick);
+
+    // Enter Key
+
+    /**
+     * @param {KeyboardEvent} event
+     */
+    function handleKeydown(event) {
         if (event.key === "Enter") {
             sendMessage();
         }
-    });
-};
+    }
+
+    input.addEventListener("keydown", handleKeydown);
+
+});
