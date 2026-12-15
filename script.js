@@ -10,6 +10,8 @@ window.addEventListener("load", () => {
 
     const API = "https://eklavya-ai-apl1.onrender.com/chat";
 
+    const HISTORY_KEY = "eklavya_chat_history";
+
     if (!input || !sendBtn || !micBtn || !chat) {
         console.error("EKLAVYA: HTML elements missing.");
         return;
@@ -17,6 +19,51 @@ window.addEventListener("load", () => {
 
     let recognition = null;
     let listening = false;
+
+    // Chat History System
+
+    function saveHistory() {
+        try {
+            const messages = Array.from(
+                chat.querySelectorAll(".message")
+            ).map(div => ({
+                type: div.classList.contains("user") ? "user" : "bot",
+                text: div.textContent
+            }));
+
+            localStorage.setItem(
+                HISTORY_KEY,
+                JSON.stringify(messages)
+            );
+
+        } catch (error) {
+            console.error("History Save Error:", error);
+        }
+    }
+
+    function loadHistory() {
+        try {
+            const savedHistory = localStorage.getItem(HISTORY_KEY);
+
+            if (!savedHistory) return;
+
+            const messages = JSON.parse(savedHistory);
+
+            if (!Array.isArray(messages)) return;
+
+            messages.forEach(message => {
+                if (
+                    typeof message.text === "string" &&
+                    (message.type === "user" || message.type === "bot")
+                ) {
+                    addMessage(message.type, message.text);
+                }
+            });
+
+        } catch (error) {
+            console.error("History Load Error:", error);
+        }
+    }
 
     // Mic Button Design
 
@@ -48,8 +95,14 @@ window.addEventListener("load", () => {
         chat.appendChild(div);
         chat.scrollTop = chat.scrollHeight;
 
+        saveHistory();
+
         return div;
     }
+
+    // Load Previous Chat
+
+    loadHistory();
 
     // JARVIS Style Male Voice Output
 
@@ -140,6 +193,9 @@ window.addEventListener("load", () => {
             }
 
             replyBox.textContent = data.reply;
+
+            saveHistory();
+
             speak(data.reply);
 
         } catch (error) {
@@ -148,6 +204,8 @@ window.addEventListener("load", () => {
 
             replyBox.textContent =
                 "Sorry! EKLAVYA could not connect. Please try again.";
+
+            saveHistory();
 
         } finally {
 
