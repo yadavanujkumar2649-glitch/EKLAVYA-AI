@@ -51,26 +51,50 @@ window.addEventListener("load", () => {
         return div;
     }
 
-    // Voice Output
+    // JARVIS Style Male Voice Output
 
     /**
      * @param {string} text
      */
     function speak(text) {
+
         if (!("speechSynthesis" in window)) {
             console.warn("Speech output not supported.");
             return;
         }
 
-        window.speechSynthesis.cancel();
+        const synth = window.speechSynthesis;
+
+        synth.cancel();
 
         const speech = new SpeechSynthesisUtterance(text);
 
-        speech.lang = "hi-IN";
-        speech.rate = 1;
-        speech.pitch = 1;
+        speech.lang = "en-IN";
+        speech.rate = 0.88;
+        speech.pitch = 0.72;
+        speech.volume = 1;
 
-        window.speechSynthesis.speak(speech);
+        const voices = synth.getVoices();
+
+        // Prefer Indian English male voices
+        const maleVoice = voices.find(voice =>
+            /male|david|mark|daniel|ravi|aarav/i.test(
+                voice.name
+            )
+        );
+
+        const indianVoice = voices.find(voice =>
+            /en-IN|hi-IN/i.test(voice.lang)
+        );
+
+        const englishVoice = voices.find(voice =>
+            voice.lang.toLowerCase().startsWith("en")
+        );
+
+        speech.voice =
+            maleVoice || indianVoice || englishVoice || null;
+
+        synth.speak(speech);
     }
 
     // AI Chat
