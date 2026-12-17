@@ -19,139 +19,100 @@ window.addEventListener("load", () => {
     let recognition = null;
     let listening = false;
 
-    // Welcome message detector
-
-    function isWelcomeMessage(text) {
-        return /^hello! i am eklavya\. how can i help you\?$/i
-            .test(text.trim());
-    }
-
-    // Save chat history
+    // MEMORY SYSTEM
 
     function saveHistory() {
         try {
             const messages = Array.from(
                 chat.querySelectorAll(".message")
-            )
-            .filter(div => {
-                return !div.dataset.historyIgnore &&
-                    !isWelcomeMessage(div.textContent || "");
-            })
-            .map(div => ({
+            ).map(div => ({
                 type: div.classList.contains("user") ? "user" : "bot",
-                text: div.textContent || ""
+                text: div.textContent
             }));
 
             localStorage.setItem(
                 HISTORY_KEY,
                 JSON.stringify(messages)
             );
-
         } catch (error) {
             console.error("History Save Error:", error);
         }
     }
 
-    // Load previous chat
-
-    function loadHistory() {
+    function getHistory() {
         try {
-            const saved = localStorage.getItem(HISTORY_KEY);
+            const saved = JSON.parse(
+                localStorage.getItem(HISTORY_KEY) || "[]"
+            );
 
-            if (!saved) return;
+            if (!Array.isArray(saved)) return [];
 
-            const messages = JSON.parse(saved);
-
-            if (!Array.isArray(messages)) return;
-
-            const validMessages = messages.filter(message => {
-                return message &&
-                    typeof message.text === "string" &&
-                    (message.type === "user" || message.type === "bot") &&
-                    !isWelcomeMessage(message.text);
-            });
-
-            if (validMessages.length === 0) return;
-
-            chat.innerHTML = "";
-
-            validMessages.forEach(message => {
-                addMessage(message.type, message.text, false);
-            });
-
-            saveHistory();
-
-        } catch (error) {
-            console.error("History Load Error:", error);
+            return saved
+                .filter(item =>
+                    item &&
+                    typeof item.text === "string" &&
+                    (item.type === "user" || item.type === "bot") &&
+                    item.text !== "EKLAVYA is thinking..." &&
+                    !item.text.startsWith("Sorry! EKLAVYA")
+                )
+                .slice(-12)
+                .map(item => ({
+                    role: item.type === "user" ? "user" : "assistant",
+                    content: item.text
+                }));
+        } catch {
+            return [];
         }
     }
 
-    // Add message to chat
-
-    function addMessage(type, text, save = true) {
+    function addMessage(type, text) {
         const div = document.createElement("div");
-
         div.className = "message " + type;
         div.textContent = text;
 
         chat.appendChild(div);
         chat.scrollTop = chat.scrollHeight;
 
-        if (save) {
-            saveHistory();
-        }
+        saveHistory();
 
         return div;
     }
 
-    // Get previous conversation for AI
+    function loadHistory() {
+        try {
+            const saved = JSON.parse(
+                localStorage.getItem(HISTORY_KEY) || "[]"
+            );
 
-    function getConversationHistory() {
-        return Array.from(
-            chat.querySelectorAll(".message")
-        )
-        .filter(div => {
-            const text = (div.textContent || "").trim();
+            if (!Array.isArray(saved)) return;
 
-            return !div.dataset.historyIgnore &&
-                text.length > 0 &&
-                !isWelcomeMessage(text) &&
-                !text.includes("EKLAVYA is thinking...");
-        })
-        .slice(-12)
-        .map(div => ({
-            role: div.classList.contains("user")
-                ? "user"
-                : "assistant",
-            content: (div.textContent || "").trim()
-        }));
+            saved.forEach(item => {
+                if (
+                    item &&
+                    typeof item.text === "string" &&
+                    (item.type === "user" || item.type === "bot")
+                ) {
+                    const div = document.createElement("div");
+                    div.className = "message " + item.type;
+                    div.textContent = item.text;
+                    chat.appendChild(div);
+                }
+            });
+
+            chat.scrollTop = chat.scrollHeight;
+        } catch (error) {
+            console.error("History Load Error:", error);
+        }
     }
-
-    // Load saved conversation
 
     loadHistory();
 
-    // Microphone button design
-
-    function updateMicButton(isListening) {
-        micBtn.classList.toggle("listening", isListening);
-
-        micBtn.setAttribute(
-            "aria-label",
-            isListening ? "Stop listening" : "Start voice input"
-        );
-    }
-
-    // Voice output
+    // VOICE OUTPUT
 
     function speak(text) {
-        if (!("speechSynthesis" in window)) {
-            console.warn("Speech output not supported.");
-            return;
-        }
+        if (!("speechSynthesis" in window)) return;
 
         const synth = window.speechSynthesis;
-
         synth.cancel();
 
         const speech = new SpeechSynthesisUtterance(text);
@@ -163,41 +124,28 @@ window.addEventListener("load", () => {
 
         const voices = synth.getVoices();
 
-        const maleVoice = voices.find(voice =>
+        const selectedVoice = voices.find(voice =>
             /male|david|mark|daniel|ravi|aarav/i.test(voice.name)
-        );
-
-        const indianVoice = voices.find(voice =>
+        ) || voices.find(voice =>
             /en-IN|hi-IN/i.test(voice.lang)
-        );
-
-        const englishVoice = voices.find(voice =>
+        ) || voices.find(voice =>
             voice.lang.toLowerCase().startsWith("en")
         );
 
-        speech.voice =
-            maleVoice || indianVoice || englishVoice || null;
+        speech.voice = selectedVoice || null;
 
         synth.speak(speech);
     }
 
-    // AI Chat System
+    // SEND MESSAGE
 
-    async function sendMessage(messageText) {
+    async function sendMessage(messageText, voiceMode = false) {
 
-        const message = (
-            typeof messageText === "string"
-                ? messageText
-                : input.value
-        ).trim();
+        const message = (messageText || input.value).trim();
 
         if (!message || sendBtn.disabled) return;
 
-        // Capture old conversation before adding new message
-        const history = getConversationHistory();
-
         addMessage("user", message);
-
         input.value = "";
 
         sendBtn.disabled = true;
@@ -208,73 +156,60 @@ window.addEventListener("load", () => {
             "EKLAVYA is thinking..."
         );
 
-        // Do not save temporary thinking message
-        replyBox.dataset.historyIgnore = "true";
-
         try {
-
             const response = await fetch(API, {
                 method: "POST",
-
                 headers: {
                     "Content-Type": "application/json"
                 },
-
                 body: JSON.stringify({
                     message: message,
-                    history: history
+                    history: getHistory().slice(0, -1)
                 })
             });
 
-            let data;
-
-            try {
-                data = await response.json();
-            } catch {
-                throw new Error("Backend returned an invalid response.");
-            }
+            const data = await response.json();
 
             if (!response.ok || data.status !== "success") {
-                throw new Error(
-                    data.error || "AI request failed."
-                );
-            }
-
-            if (typeof data.reply !== "string" || !data.reply.trim()) {
-                throw new Error("AI returned an empty response.");
+                throw new Error(data.error || "AI request failed");
             }
 
             replyBox.textContent = data.reply;
 
-            // Save only the final AI response
-            delete replyBox.dataset.historyIgnore;
-
             saveHistory();
 
-            speak(data.reply);
+            // Only speak when the user used the microphone
+            if (voiceMode) {
+                speak(data.reply);
+            }
 
         } catch (error) {
-
-            console.error("EKLAVYA Chat Error:", error);
+            console.error("Chat Error:", error);
 
             replyBox.textContent =
                 "Sorry! EKLAVYA could not connect. Please try again.";
 
-            // Keep connection errors out of AI conversation history
             saveHistory();
 
         } finally {
-
             sendBtn.disabled = false;
             micBtn.disabled = false;
         }
     }
 
-    // Voice Input System
+    // MICROPHONE
 
     const SpeechRecognition =
         window.SpeechRecognition ||
         window.webkitSpeechRecognition;
+
+    function updateMicButton(active) {
+        micBtn.classList.toggle("listening", active);
+        micBtn.setAttribute(
+            "aria-label",
+            active ? "Stop listening" : "Start voice input"
+        );
+    }
 
     if (SpeechRecognition) {
 
@@ -286,13 +221,7 @@ window.addEventListener("load", () => {
         recognition.maxAlternatives = 1;
 
         micBtn.addEventListener("click", () => {
-
-            if (listening) {
-                recognition.stop();
-                return;
-            }
-
-            if (sendBtn.disabled) return;
+            if (listening || sendBtn.disabled) return;
 
             try {
                 recognition.start();
@@ -303,13 +232,11 @@ window.addEventListener("load", () => {
 
         recognition.onstart = () => {
             listening = true;
-
             updateMicButton(true);
-
             input.placeholder = "Listening... Speak now";
         };
 
-        recognition.onresult = (event) => {
+        recognition.onresult = event => {
 
             let finalTranscript = "";
             let interimTranscript = "";
@@ -319,7 +246,6 @@ window.addEventListener("load", () => {
                 i < event.results.length;
                 i++
             ) {
-
                 const transcript =
                     event.results[i][0].transcript;
 
@@ -336,60 +262,47 @@ window.addEventListener("load", () => {
 
             if (finalTranscript.trim()) {
                 recognition.stop();
-                sendMessage(finalTranscript.trim());
+                sendMessage(finalTranscript.trim(), true);
             }
         };
 
-        recognition.onerror = (event) => {
-
+        recognition.onerror = event => {
             console.error("Voice Error:", event.error);
 
             const errors = {
                 "not-allowed": "Microphone permission denied.",
                 "no-speech": "No speech detected. Try again.",
                 "audio-capture": "Microphone not available.",
-                "network": "Speech recognition network error.",
-                "language-not-supported":
-                    "Hindi recognition is not supported."
+                "network": "Speech recognition network error."
             };
 
             alert(
-                errors[event.error] ||
-                "Voice Error: " + event.error
+                errors[event.error] || "Voice Error: " + event.error
             );
         };
 
         recognition.onend = () => {
-
             listening = false;
-
             updateMicButton(false);
-
             input.placeholder = "Type your message...";
         };
 
     } else {
-
         micBtn.addEventListener("click", () => {
-            alert(
-                "Speech recognition is not supported in this browser."
-            );
+            alert("Speech recognition is not supported in this browser.");
         });
     }
 
-    // Send button
+    // TEXT SEND
 
     sendBtn.addEventListener("click", () => {
-        sendMessage();
+        sendMessage(input.value, false);
     });
 
-    // Enter key
-
-    input.addEventListener("keydown", (event) => {
-
+    input.addEventListener("keydown", event => {
         if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            sendMessage();
+            sendMessage(input.value, false);
         }
     });
 
