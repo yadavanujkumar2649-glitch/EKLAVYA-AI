@@ -10,11 +10,6 @@ const API_TOKEN = process.env.CLOUDFLARE_API_TOKEN;
 
 const MODEL = "@cf/meta/llama-3.1-8b-instruct";
 
-/**
- * @param {import("node:http").ServerResponse} res
- * @param {number} statusCode
- * @param {unknown} data
- */
 function sendJSON(res, statusCode, data) {
     res.writeHead(statusCode, {
         "Content-Type": "application/json; charset=utf-8",
@@ -26,10 +21,6 @@ function sendJSON(res, statusCode, data) {
     res.end(JSON.stringify(data));
 }
 
-/**
- * @param {import("node:http").IncomingMessage} req
- * @returns {Promise<Record<string, unknown>>}
- */
 async function readBody(req) {
     let body = "";
 
@@ -41,79 +32,31 @@ async function readBody(req) {
         }
     }
 
-    const parsed = JSON.parse(body);
+    const data = JSON.parse(body);
 
-    if (
-        typeof parsed !== "object" ||
-        parsed === null ||
-        Array.isArray(parsed)
-    ) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
         throw new Error("INVALID_BODY");
     }
 
-    return parsed;
+    return data;
 }
 
-/**
- * @param {unknown} history
- * @param {string} currentMessage
- */
-function cleanHistory(history, currentMessage) {
-    /** @type {{role: "user" | "assistant", content: string}[]} */
-    const messages = [];
+function cleanHistory(history) {
+    if (!Array.isArray(history)) return [];
 
-    if (!Array.isArray(history)) {
-        return messages;
-    }
-
-    for (const item of history.slice(-12)) {
-        if (!item || typeof item !== "object") {
-            continue;
-        }
-
-        const record = /** @type {Record<string, unknown>} */ (item);
-
-        const role =
-            record.role === "assistant" || record.type === "bot"
-                ? "assistant"
-                : record.role === "user" || record.type === "user"
-                ? "user"
-                : null;
-
-        const content =
-            typeof record.content === "string"
-                ? record.content
-                : typeof record.text === "string"
-                ? record.text
-                : "";
-
-        if (!role || !content.trim()) {
-            continue;
-        }
-
-        messages.push({
-            role: role,
-            content: content.slice(0, 4000)
-        });
-    }
-
-    const last = messages[messages.length - 1];
-
-    if (
-        last &&
-        last.role === "user" &&
-        last.content.trim() === currentMessage.trim()
-    ) {
-        messages.pop();
-    }
-
-    return messages;
+    return history.slice(-12).filter(item => {
+        return (
+            item &&
+            (item.role === "user" || item.role === "assistant") &&
+            typeof item.content === "string" &&
+            item.content.trim()
+        );
+    }).map(item => ({
+        role: item.role,
+        content: item.content.slice(0, 4000)
+    }));
 }
 
-/**
- * @param {import("node:http").IncomingMessage} req
- * @param {import("node:http").ServerResponse} res
- */
 async function handleChat(req, res) {
     try {
         const data = await readBody(req);
@@ -131,24 +74,29 @@ async function handleChat(req, res) {
         }
 
         if (!ACCOUNT_ID || !API_TOKEN) {
-            console.error("Cloudflare credentials are missing.");
-
             return sendJSON(res, 500, {
                 status: "error",
                 error: "AI credentials are not configured."
             });
         }
 
-        const history = cleanHistory(data.history, message);
+        const history = cleanHistory(data.history);
+
+        if (
+            history.length > 0 &&
+            history[history.length - 1].role === "user" &&
+            history[history.length - 1].content.trim() === message
+        ) {
+            history.pop();
+        }
 
         const messages = [
             {
                 role: "system",
                 content:
-                    "You are EKLAVYA AI, a helpful and intelligent personal assistant. " +
-                    "Answer clearly and naturally. Reply in the same language as the user. " +
-                    "Use previous conversation when relevant. " +
-                    "Do not claim to remember information that is not in the conversation."
+                    "You are EKLAVYA AI, a helpful personal AI assistant. " +
+                    "Reply naturally and clearly in the user's language. " +
+                    "Use conversation history when relevant."
             },
             ...history,
             {
@@ -158,29 +106,25 @@ async function handleChat(req, res) {
         ];
 
         const apiURL =
-            `https://api.cloudflare.com/client/v4/accounts/` +
-            `${ACCOUNT_ID}/ai/run/${MODEL}`;
+            `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run/${MODEL}`;
 
-        const aiResponse = await fetch(apiURL, {
+        const response = await fetch(apiURL, {
             method: "POST",
             headers: {
                 "Authorization": `Bearer ${API_TOKEN}`,
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                messages: messages,
+                messages,
                 max_tokens: 512,
                 temperature: 0.6
             })
         });
 
-        const result = await aiResponse.json();
+        const result = await response.json();
 
-        if (!aiResponse.ok || !result.success) {
-            console.error(
-                "Cloudflare AI error:",
-                result.errors || result
-            );
+        if (!response.ok || !result.success) {
+            console.error("Cloudflare Error:", result.errors || result);
 
             return sendJSON(res, 502, {
                 status: "error",
@@ -199,12 +143,12 @@ async function handleChat(req, res) {
 
         return sendJSON(res, 200, {
             status: "success",
-            message: message,
-            reply: reply
+            message,
+            reply
         });
 
     } catch (error) {
-        console.error("Chat error:", error);
+        console.error("Chat Error:", error);
 
         if (error.message === "MESSAGE_TOO_LARGE") {
             return sendJSON(res, 413, {
@@ -213,8 +157,10 @@ async function handleChat(req, res) {
             });
         }
 
-        if (error instanceof SyntaxError ||
-            error.message === "INVALID_BODY") {
+        if (
+            error instanceof SyntaxError ||
+            error.message === "INVALID_BODY"
+        ) {
             return sendJSON(res, 400, {
                 status: "error",
                 error: "Invalid JSON request."
@@ -223,15 +169,11 @@ async function handleChat(req, res) {
 
         return sendJSON(res, 500, {
             status: "error",
-            error: "Sorry, EKLAVYA could not process your request."
+            error: "EKLAVYA could not process your request."
         });
     }
 }
 
-/**
- * @param {import("node:http").IncomingMessage} req
- * @param {import("node:http").ServerResponse} res
- */
 async function handleRequest(req, res) {
     if (req.method === "OPTIONS") {
         res.writeHead(204, {
@@ -243,25 +185,34 @@ async function handleRequest(req, res) {
         return res.end();
     }
 
-    if (req.method === "GET" && req.url === "/") {
+    const pathname = new URL(
+        req.url || "/",
+        "http://localhost"
+    ).pathname;
+
+    if (req.method === "GET" &&
+        (pathname === "/" || pathname === "/health")) {
+
         return sendJSON(res, 200, {
             status: "online",
-            message: "EKLAVYA AI Backend is running!"
+            message: "EKLAVYA AI Backend is running!",
+            version: "1.0"
         });
     }
 
-    if (req.method === "POST" && req.url === "/chat") {
+    if (req.method === "POST" && pathname === "/chat") {
         return handleChat(req, res);
     }
 
     return sendJSON(res, 404, {
         status: "error",
-        error: "Route not found."
+        error: "Route not found.",
+        availableRoutes: ["/", "/health", "/chat"]
     });
 }
 
 const server = http.createServer(handleRequest);
 
-server.listen(PORT, () => {
+server.listen(PORT, "0.0.0.0", () => {
     console.log(`EKLAVYA AI running on port ${PORT}`);
 });
